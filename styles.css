@@ -1,0 +1,7 @@
+.local_emaillog-email .local_emaillog-body {
+    height: 60vh;
+}
+
+.local_emaillog-email .local_emaillog-text {
+    white-space: pre-wrap;
+}
