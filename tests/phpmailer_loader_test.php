@@ -72,7 +72,8 @@ final class phpmailer_loader_test extends \advanced_testcase {
             // PHPMailer is already loaded, so it's too late to wrap it.
             phpmailer_loader::register();
             $this->assertDebuggingCalled(
-                'local_emaillog: PHPMailer was loaded before it could be wrapped, so emails will not be logged.');
+                'local_emaillog: PHPMailer was loaded before it could be wrapped, so emails will not be logged.'
+            );
         } finally {
             $registered->setValue(null, true);
         }

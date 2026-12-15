@@ -104,7 +104,7 @@ class email extends base {
             ->set_type(column::TYPE_BOOLEAN)
             ->add_field("{$alias}.success")
             ->set_is_sortable(true)
-            ->add_callback(static function(?bool $success): string {
+            ->add_callback(static function (?bool $success): string {
                 if ($success === null) {
                     return '';
                 }
@@ -131,8 +131,13 @@ class email extends base {
     protected function get_all_filters(): array {
         $alias = $this->get_table_alias('local_emaillog');
 
-        $filters[] = (new filter(date::class, 'timesent', new lang_string('timesent', 'local_emaillog'),
-            $this->get_entity_name(), "{$alias}.timesent"))
+        $filters[] = (new filter(
+            date::class,
+            'timesent',
+            new lang_string('timesent', 'local_emaillog'),
+            $this->get_entity_name(),
+            "{$alias}.timesent"
+        ))
             ->add_joins($this->get_joins())
             ->set_limited_operators([
                 date::DATE_ANY,
@@ -141,13 +146,23 @@ class email extends base {
                 date::DATE_CURRENT,
             ]);
 
-        $filters[] = (new filter(boolean_select::class, 'success', new lang_string('sent', 'local_emaillog'),
-            $this->get_entity_name(), "{$alias}.success"))
+        $filters[] = (new filter(
+            boolean_select::class,
+            'success',
+            new lang_string('sent', 'local_emaillog'),
+            $this->get_entity_name(),
+            "{$alias}.success"
+        ))
             ->add_joins($this->get_joins());
 
         foreach (array_keys($this->get_text_fields()) as $field) {
-            $filters[] = (new filter(text::class, $field, new lang_string($field, 'local_emaillog'),
-                $this->get_entity_name(), "{$alias}.{$field}"))
+            $filters[] = (new filter(
+                text::class,
+                $field,
+                new lang_string($field, 'local_emaillog'),
+                $this->get_entity_name(),
+                "{$alias}.{$field}"
+            ))
                 ->add_joins($this->get_joins());
         }
 

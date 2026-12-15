@@ -37,7 +37,6 @@ class provider implements
     \core_privacy\local\metadata\provider,
     \core_privacy\local\request\core_userlist_provider,
     \core_privacy\local\request\plugin\provider {
-
     /**
      * Describe the data stored.
      *
@@ -47,9 +46,11 @@ class provider implements
     public static function get_metadata(collection $collection): collection {
         $fields = ['userid', 'fromuserid', 'toaddress', 'fromaddress', 'fromname', 'subject', 'bodyhtml', 'bodytext',
             'timesent'];
-        $collection->add_database_table('local_emaillog',
+        $collection->add_database_table(
+            'local_emaillog',
             array_combine($fields, array_map(fn($field) => "privacy:metadata:local_emaillog:{$field}", $fields)),
-            'privacy:metadata:local_emaillog');
+            'privacy:metadata:local_emaillog'
+        );
         return $collection;
     }
 

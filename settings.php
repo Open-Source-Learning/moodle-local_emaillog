@@ -29,26 +29,38 @@ if ($hassiteconfig) {
     $ADMIN->add('localplugins', $settings);
 
     if ($ADMIN->fulltree) {
-        $settings->add(new admin_setting_configcheckbox('local_emaillog/enabled',
+        $settings->add(new admin_setting_configcheckbox(
+            'local_emaillog/enabled',
             new lang_string('enabled', 'local_emaillog'),
-            new lang_string('enabled_desc', 'local_emaillog'), 1));
+            new lang_string('enabled_desc', 'local_emaillog'),
+            1
+        ));
 
-        $settings->add(new admin_setting_configcheckbox('local_emaillog/storebody',
+        $settings->add(new admin_setting_configcheckbox(
+            'local_emaillog/storebody',
             new lang_string('storebody', 'local_emaillog'),
-            new lang_string('storebody_desc', 'local_emaillog'), 1));
+            new lang_string('storebody_desc', 'local_emaillog'),
+            1
+        ));
 
         // The same choices as the standard log store's log lifetime.
         $options = [0 => new lang_string('neverdeletelogs')];
         foreach ([1000, 365, 180, 150, 120, 90, 60, 35, 10, 5, 4, 3, 2, 1] as $days) {
             $options[$days] = new lang_string('numdays', '', $days);
         }
-        $settings->add(new admin_setting_configselect('local_emaillog/retentiondays',
+        $settings->add(new admin_setting_configselect(
+            'local_emaillog/retentiondays',
             new lang_string('retentiondays', 'local_emaillog'),
-            new lang_string('retentiondays_desc', 'local_emaillog'), 90, $options));
+            new lang_string('retentiondays_desc', 'local_emaillog'),
+            90,
+            $options
+        ));
     }
 }
 
-$ADMIN->add('reports', new admin_externalpage('local_emaillog_report',
+$ADMIN->add('reports', new admin_externalpage(
+    'local_emaillog_report',
     new lang_string('report', 'local_emaillog'),
     new moodle_url('/local/emaillog/index.php'),
-    'local/emaillog:view'));
+    'local/emaillog:view'
+));

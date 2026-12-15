@@ -48,14 +48,16 @@ class emails extends system_report {
             ->set_entity_title(new lang_string('recipient', 'local_emaillog'));
         $recipientalias = $recipient->get_table_alias('user');
         $this->add_entity($recipient->add_join(
-            "LEFT JOIN {user} {$recipientalias} ON {$recipientalias}.id = {$alias}.userid"));
+            "LEFT JOIN {user} {$recipientalias} ON {$recipientalias}.id = {$alias}.userid"
+        ));
 
         $sender = (new user())
             ->set_entity_name('sender')
             ->set_entity_title(new lang_string('sender', 'local_emaillog'));
         $senderalias = $sender->get_table_alias('user');
         $this->add_entity($sender->add_join(
-            "LEFT JOIN {user} {$senderalias} ON {$senderalias}.id = {$alias}.fromuserid"));
+            "LEFT JOIN {user} {$senderalias} ON {$senderalias}.id = {$alias}.fromuserid"
+        ));
 
         $this->add_columns_from_entities([
             'email:timesent',

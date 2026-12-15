@@ -39,6 +39,8 @@ function local_emaillog_output_fragment_email(array $args): string {
 
     $email = $DB->get_record('local_emaillog', ['id' => clean_param($args['id'], PARAM_INT)], '*', MUST_EXIST);
     $output = $PAGE->get_renderer('core');
-    return $output->render_from_template('local_emaillog/email',
-        (new \local_emaillog\output\email($email))->export_for_template($output));
+    return $output->render_from_template(
+        'local_emaillog/email',
+        (new \local_emaillog\output\email($email))->export_for_template($output)
+    );
 }

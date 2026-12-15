@@ -32,6 +32,8 @@ final class logger_test extends \advanced_testcase {
         global $CFG;
         parent::setUp();
         $this->resetAfterTest();
+        // The logger waits for transactions to finish, so don't run the test in one, as on PostgreSQL.
+        $this->preventResetByRollback();
         $CFG->noemailever = false;
         $this->redirectEmails();
     }

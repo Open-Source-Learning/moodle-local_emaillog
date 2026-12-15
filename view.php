@@ -34,6 +34,8 @@ $PAGE->navbar->add(get_string('viewemail', 'local_emaillog'));
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('viewemail', 'local_emaillog'));
-echo $OUTPUT->render_from_template('local_emaillog/email',
-    (new \local_emaillog\output\email($email))->export_for_template($OUTPUT));
+echo $OUTPUT->render_from_template(
+    'local_emaillog/email',
+    (new \local_emaillog\output\email($email))->export_for_template($OUTPUT)
+);
 echo $OUTPUT->footer();
