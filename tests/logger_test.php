@@ -59,33 +59,48 @@ final class logger_test extends \advanced_testcase {
         return [$to, $from];
     }
 
+    /**
+     * The one logged email, and its body.
+     *
+     * @return array [email, body or false]
+     */
+    private function logged(): array {
+        global $DB;
+
+        logger::flush();
+        $email = $DB->get_record('local_emaillog', []);
+        $body = $email->emailkey ? $DB->get_record('local_emaillog_body', ['emailkey' => $email->emailkey]) : false;
+        return [$email, $body];
+    }
+
     public function test_email_is_logged(): void {
         global $DB;
 
         [$to, $from] = $this->send();
-        logger::flush();
+        [$email, $body] = $this->logged();
 
-        $email = $DB->get_record('local_emaillog', []);
         $this->assertEquals($to->id, $email->userid);
         $this->assertEquals($from->id, $email->fromuserid);
         $this->assertEquals($to->email, $email->toaddress);
         $this->assertEquals('Hello & <welcome>', $email->subject);
-        $this->assertStringContainsString('<p>HTML body</p>', $email->bodyhtml);
-        $this->assertStringContainsString('Plain body', $email->bodytext);
         $this->assertEquals(1, $email->success);
         $this->assertStringStartsWith('local/emaillog/tests/logger_test.php:', $email->origin);
+        $this->assertStringEndsWith('(local_emaillog\\logger_test::send)', $email->origin);
         $this->assertNotEmpty($email->messageid);
+        $this->assertEquals(logger::BODY_STORED, $email->bodystatus);
+        $this->assertStringContainsString('<p>HTML body</p>', $body->bodyhtml);
+        $this->assertStringContainsString('Plain body', $body->bodytext);
+        $this->assertEquals($email->timesent, $body->timesent);
     }
 
     public function test_plain_text_email(): void {
         global $DB;
 
         $this->send(['mailformat' => 0]);
-        logger::flush();
+        [, $body] = $this->logged();
 
-        $email = $DB->get_record('local_emaillog', []);
-        $this->assertNull($email->bodyhtml);
-        $this->assertStringContainsString('Plain body', $email->bodytext);
+        $this->assertNull($body->bodyhtml);
+        $this->assertStringContainsString('Plain body', $body->bodytext);
     }
 
     public function test_disabled(): void {
@@ -103,12 +118,60 @@ final class logger_test extends \advanced_testcase {
 
         set_config('storebody', 0, 'local_emaillog');
         $this->send();
-        logger::flush();
+        [$email, $body] = $this->logged();
 
-        $email = $DB->get_record('local_emaillog', []);
         $this->assertEquals('Hello & <welcome>', $email->subject);
-        $this->assertNull($email->bodyhtml);
-        $this->assertNull($email->bodytext);
+        $this->assertEquals(logger::BODY_NOT_STORED, $email->bodystatus);
+        $this->assertFalse($body);
+        $this->assertEquals(0, $DB->count_records('local_emaillog_body'));
+    }
+
+    public function test_body_truncated(): void {
+        set_config('storebody', 1000, 'local_emaillog');
+        $to = $this->getDataGenerator()->create_user();
+        // A tag that is cut in half at the limit, and a text version longer than the limit.
+        $html = str_repeat('x', 990) . '<a href="https://example.com/">link</a>' . str_repeat('y', 5000);
+        email_to_user($to, \core_user::get_noreply_user(), 'Long', str_repeat('é', 3000), $html);
+        [$email, $body] = $this->logged();
+
+        $this->assertEquals(logger::BODY_TRUNCATED, $email->bodystatus);
+        $this->assertEquals(str_repeat('x', 990), $body->bodyhtml);
+        $this->assertEquals(1000, \core_text::strlen($body->bodytext));
+    }
+
+    public function test_body_in_full(): void {
+        set_config('storebody', logger::BODY_LENGTH_FULL, 'local_emaillog');
+        $to = $this->getDataGenerator()->create_user();
+        email_to_user($to, \core_user::get_noreply_user(), 'Long', str_repeat('a', 50000), '<p>' . str_repeat('b', 50000) . '</p>');
+        [$email, $body] = $this->logged();
+
+        $this->assertEquals(logger::BODY_STORED, $email->bodystatus);
+        $this->assertEquals(50000, substr_count($body->bodyhtml, 'b'));
+    }
+
+    public function test_sensitive_email_body_not_stored(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/user/lib.php');
+
+        // A new password, emailed by core.
+        $user = $this->getDataGenerator()->create_user();
+        $this->assertTrue(setnew_password_and_mail($user));
+        [$email, $body] = $this->logged();
+
+        $this->assertEquals($user->id, $email->userid);
+        $this->assertNotEmpty($email->subject);
+        $this->assertEquals(logger::BODY_SENSITIVE, $email->bodystatus);
+        $this->assertNull($email->emailkey);
+        $this->assertFalse($body);
+    }
+
+    public function test_configured_sensitive_function(): void {
+        set_config('sensitivefunctions', "some_other_function\n\\local_emaillog\\logger_test::send", 'local_emaillog');
+        $this->send();
+        [$email, $body] = $this->logged();
+
+        $this->assertEquals(logger::BODY_SENSITIVE, $email->bodystatus);
+        $this->assertFalse($body);
     }
 
     public function test_written_when_mailer_closed(): void {
@@ -197,15 +260,15 @@ final class logger_test extends \advanced_testcase {
         $message->smallmessage = 'Notification';
         $message->notification = 1;
         $this->assertNotEmpty(message_send($message));
-        logger::flush();
+        [$email, $body] = $this->logged();
 
-        $email = $DB->get_record('local_emaillog', []);
         $this->assertEquals($to->id, $email->userid);
         $this->assertEquals('A notification', $email->subject);
-        $this->assertStringContainsString('<p>Notification HTML</p>', $email->bodyhtml);
+        $this->assertStringContainsString('<p>Notification HTML</p>', $body->bodyhtml);
         $this->assertEquals(1, $email->success);
         // The origin is the code that sent the notification, not the messaging API.
-        $this->assertStringStartsWith('local/emaillog/tests/logger_test.php:', $email->origin);
+        $this->assertStringContainsString('local/emaillog/tests/logger_test.php:', $email->origin);
+        $this->assertStringEndsWith('(local_emaillog\\logger_test::test_notification_is_logged)', $email->origin);
     }
 
     public function test_logged_when_sent_by_cron(): void {

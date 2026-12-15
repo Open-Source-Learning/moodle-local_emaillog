@@ -33,4 +33,12 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+    // Email content can include links and codes that sign people in, so no role has this by default:
+    // only site administrators can read it.
+    'local/emaillog:viewbody' => [
+        'riskbitmask' => RISK_PERSONAL | RISK_XSS,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [],
+    ],
 ];

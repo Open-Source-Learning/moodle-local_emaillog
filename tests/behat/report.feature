@@ -45,3 +45,28 @@ Feature: See the emails Moodle has sent
     Then I should see "Connection refused" in the "View email" "dialogue"
     And I should see "Hello Tess plain" in the "View email" "dialogue"
     And "iframe" "css_element" should not exist in the "View email" "dialogue"
+
+  Scenario: A manager sees the details of emails but not their content
+    Given the following "role assigns" exist:
+      | user     | role    | contextlevel | reference |
+      | student2 | manager | System       |           |
+    And I log out
+    And I log in as "student2"
+    And I navigate to "Reports > Email log" in site administration
+    When I press "View email" action in the "Welcome Sam" report row
+    Then I should see "student1@example.com" in the "View email" "dialogue"
+    And I should see "You don't have permission to see the content of emails." in the "View email" "dialogue"
+    And I should not see "Plain text version" in the "View email" "dialogue"
+    And "iframe" "css_element" should not exist in the "View email" "dialogue"
+
+  Scenario: Choose how much of each email to keep
+    When I navigate to "Plugins > Local plugins > Email log" in site administration
+    Then the field "Store email bodies" matches value "First 20,000 characters"
+    And the field "Keep emails for" matches value "30 days"
+    And the field "Keep email bodies for" matches value "7 days"
+    And I set the field "Don't store bodies from" to "not a function!"
+    And I press "Save changes"
+    And I should see "\"not a function!\" is not a function name or Class::method."
+    And I set the field "Don't store bodies from" to "\mod_example\task\send_codes::execute"
+    And I press "Save changes"
+    And I should see "Changes saved"

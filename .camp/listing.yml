@@ -11,7 +11,9 @@ description: |
   - Filter by recipient, sender, address, subject, date, status or script
   - Open the full HTML or plain text email in a popup
   - Failed sends are logged with the mail server's error
-  - Choose how long emails are kept, and whether to store their bodies
+  - Passwords, sign-in links and codes are never stored
+  - Only administrators can read email contents by default
+  - Choose how much of each body to store, and how long to keep it
   - Batched writes keep the overhead on busy sites and cron low
   - Privacy API support for exports and deletion
 labels:

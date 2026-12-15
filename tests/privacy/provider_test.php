@@ -31,63 +31,133 @@ use core_privacy\local\request\writer;
  * @covers     \local_emaillog\privacy\provider
  */
 final class provider_test extends \core_privacy\tests\provider_testcase {
-    /** @var \stdClass */
+    /** @var \stdClass Sends "To recipient", and "From address" by address only. */
     private \stdClass $sender;
 
-    /** @var \stdClass */
+    /** @var \stdClass Receives "To recipient", and "Address only" by address only. */
     private \stdClass $recipient;
 
-    /** @var \stdClass */
+    /** @var \stdClass Receives "To other". */
     private \stdClass $other;
 
+    /** @var \stdClass Copied on "Address only"; the underscore in her address mustn't act as a wildcard. */
+    private \stdClass $copied;
+
     /**
-     * One email from sender to recipient, one to other.
+     * Log emails linking users in different ways.
      */
     protected function setUp(): void {
-        global $DB;
         parent::setUp();
         $this->resetAfterTest();
 
-        $this->sender = $this->getDataGenerator()->create_user();
-        $this->recipient = $this->getDataGenerator()->create_user();
-        $this->other = $this->getDataGenerator()->create_user();
+        $generator = $this->getDataGenerator();
+        $this->sender = $generator->create_user(['email' => 'sender@example.com']);
+        $this->recipient = $generator->create_user(['email' => 'Rita@Example.com']);
+        $this->other = $generator->create_user(['email' => 'other@example.com']);
+        $this->copied = $generator->create_user(['email' => 'cara_x@example.com']);
 
-        $DB->insert_record('local_emaillog', ['userid' => $this->recipient->id, 'fromuserid' => $this->sender->id,
-            'subject' => 'To recipient', 'timesent' => time()]);
-        $DB->insert_record('local_emaillog', ['userid' => $this->other->id, 'subject' => 'To other', 'timesent' => time()]);
+        $emails = $generator->get_plugin_generator('local_emaillog');
+        $emails->create_email(['subject' => 'To recipient', 'userid' => $this->recipient->id, 'fromuserid' => $this->sender->id,
+            'toaddress' => 'rita@example.com', 'bodyhtml' => '<p>Hello Rita</p>', 'errorinfo' => 'Slow server']);
+        $emails->create_email(['subject' => 'To other', 'userid' => $this->other->id, 'toaddress' => 'other@example.com']);
+        $emails->create_email(['subject' => 'Address only', 'toaddress' => 'RITA@example.com',
+            'ccaddress' => 'someone@example.com, cara_x@example.com', 'bccaddress' => 'audit@example.com']);
+        $emails->create_email(['subject' => 'From address', 'userid' => $this->other->id, 'fromaddress' => 'Sender@example.com']);
+        $emails->create_email(['subject' => 'Lookalikes', 'toaddress' => 'xrita@example.com',
+            'ccaddress' => 'caraZx@example.com, rita@example.com.au', 'bccaddress' => 'sender@example.co']);
+    }
+
+    /**
+     * The subjects of the emails exported for a user.
+     *
+     * @param \stdClass $user
+     * @return array [received subjects, sent subjects]
+     */
+    private function export_subjects(\stdClass $user): array {
+        writer::reset();
+        $context = context_system::instance();
+        $this->export_context_data_for_user($user->id, $context, 'local_emaillog');
+        $writer = writer::with_context($context);
+        $subjects = [];
+        foreach (['emailsreceived', 'emailssent'] as $name) {
+            $data = $writer->get_data([get_string('pluginname', 'local_emaillog'), get_string($name, 'local_emaillog'), 1]);
+            $subjects[] = array_column($data->emails ?? [], 'subject');
+        }
+        return $subjects;
     }
 
     public function test_get_metadata(): void {
         $collection = provider::get_metadata(new \core_privacy\local\metadata\collection('local_emaillog'));
 
-        [$table] = $collection->get_collection();
-        $this->assertEquals('local_emaillog', $table->get_name());
-        $this->assertArrayHasKey('bodyhtml', $table->get_privacy_fields());
+        $tables = [];
+        foreach ($collection->get_collection() as $table) {
+            $tables[$table->get_name()] = array_keys($table->get_privacy_fields());
+        }
+        $this->assertEqualsCanonicalizing(provider::EMAIL_FIELDS, $tables['local_emaillog']);
+        $this->assertEqualsCanonicalizing(['bodyhtml', 'bodytext', 'timesent'], $tables['local_emaillog_body']);
+        foreach (['ccaddress', 'bccaddress', 'fromname', 'attachments', 'errorinfo'] as $field) {
+            $this->assertContains($field, $tables['local_emaillog']);
+        }
     }
 
     public function test_get_contexts_for_userid(): void {
         $context = context_system::instance();
-        $this->assertEquals([$context->id], provider::get_contexts_for_userid($this->sender->id)->get_contextids());
-        $this->assertEquals([$context->id], provider::get_contexts_for_userid($this->recipient->id)->get_contextids());
-        $nobody = $this->getDataGenerator()->create_user();
+        foreach ([$this->sender, $this->recipient, $this->other, $this->copied] as $user) {
+            $this->assertEquals([$context->id], provider::get_contexts_for_userid($user->id)->get_contextids());
+        }
+        $nobody = $this->getDataGenerator()->create_user(['email' => 'rita@example.co']);
         $this->assertEmpty(provider::get_contexts_for_userid($nobody->id)->get_contextids());
     }
 
     public function test_get_users_in_context(): void {
+        $this->getDataGenerator()->create_user(['email' => 'ita@example.com']);
         $userlist = new userlist(context_system::instance(), 'local_emaillog');
         provider::get_users_in_context($userlist);
 
-        $expected = [$this->sender->id, $this->recipient->id, $this->other->id];
+        $expected = [$this->sender->id, $this->recipient->id, $this->other->id, $this->copied->id];
         $this->assertEqualsCanonicalizing($expected, $userlist->get_userids());
     }
 
-    public function test_export_user_data(): void {
+    public function test_export_by_id_and_address(): void {
+        $this->assertEquals([['To recipient', 'Address only'], []], $this->export_subjects($this->recipient));
+        $this->assertEquals([[], ['To recipient', 'From address']], $this->export_subjects($this->sender));
+        $this->assertEquals([['Address only'], []], $this->export_subjects($this->copied));
+    }
+
+    public function test_export_has_every_field(): void {
         $context = context_system::instance();
         $this->export_context_data_for_user($this->recipient->id, $context, 'local_emaillog');
+        $data = writer::with_context($context)->get_data([get_string('pluginname', 'local_emaillog'),
+            get_string('emailsreceived', 'local_emaillog'), 1]);
 
-        $data = writer::with_context($context)->get_data([get_string('pluginname', 'local_emaillog')]);
-        $this->assertCount(1, $data->emails);
-        $this->assertEquals('To recipient', $data->emails[0]['subject']);
+        [$byid, $byaddress] = $data->emails;
+        $this->assertEquals('<p>Hello Rita</p>', $byid['bodyhtml']);
+        $this->assertEquals('Slow server', $byid['error']);
+        $this->assertEquals('someone@example.com, cara_x@example.com', $byaddress['cc']);
+        $this->assertEquals('audit@example.com', $byaddress['bcc']);
+        foreach (
+            ['to', 'cc', 'bcc', 'from', 'fromname', 'subject', 'timesent', 'status', 'error', 'attachments', 'sentby',
+                'messageid', 'bodyhtml', 'bodytext'] as $field
+        ) {
+            $this->assertArrayHasKey($field, $byid);
+        }
+    }
+
+    public function test_export_in_parts(): void {
+        $emails = $this->getDataGenerator()->get_plugin_generator('local_emaillog');
+        for ($i = 0; $i < provider::EXPORT_PART_SIZE; $i++) {
+            $emails->create_email(['subject' => "Many $i", 'userid' => $this->other->id]);
+        }
+
+        $context = context_system::instance();
+        $this->export_context_data_for_user($this->other->id, $context, 'local_emaillog');
+        $writer = writer::with_context($context);
+        $path = [get_string('pluginname', 'local_emaillog'), get_string('emailsreceived', 'local_emaillog')];
+
+        // The two from setUp, then the many.
+        $this->assertCount(provider::EXPORT_PART_SIZE, $writer->get_data([...$path, 1])->emails);
+        $this->assertCount(2, $writer->get_data([...$path, 2])->emails);
+        $this->assertEmpty($writer->get_data([...$path, 3]));
     }
 
     public function test_delete_data_for_user(): void {
@@ -95,7 +165,12 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         provider::delete_data_for_user(new approved_contextlist($this->sender, 'local_emaillog', [context_system::instance()->id]));
 
-        $this->assertEquals(['To other'], $DB->get_fieldset_select('local_emaillog', 'subject', '1 = 1'));
+        // Deleted by id, with its body; "From address" is linked only by address, so retention removes it.
+        $this->assertEqualsCanonicalizing(
+            ['To other', 'Address only', 'From address', 'Lookalikes'],
+            $DB->get_fieldset_select('local_emaillog', 'subject', '1 = 1')
+        );
+        $this->assertEquals(0, $DB->count_records('local_emaillog_body'));
     }
 
     public function test_delete_data_for_users(): void {
@@ -103,7 +178,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         provider::delete_data_for_users(new approved_userlist(context_system::instance(), 'local_emaillog', [$this->other->id]));
 
-        $this->assertEquals(['To recipient'], $DB->get_fieldset_select('local_emaillog', 'subject', '1 = 1'));
+        $this->assertEqualsCanonicalizing(
+            ['To recipient', 'Address only', 'Lookalikes'],
+            $DB->get_fieldset_select('local_emaillog', 'subject', '1 = 1')
+        );
+        $this->assertEquals(1, $DB->count_records('local_emaillog_body'));
     }
 
     public function test_delete_data_for_all_users_in_context(): void {
@@ -112,5 +191,6 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         provider::delete_data_for_all_users_in_context(context_system::instance());
 
         $this->assertEquals(0, $DB->count_records('local_emaillog'));
+        $this->assertEquals(0, $DB->count_records('local_emaillog_body'));
     }
 }

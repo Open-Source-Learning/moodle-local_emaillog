@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/emaillog/db" VERSION="20261215" COMMENT="XMLDB file for Moodle local/emaillog"
+<XMLDB PATH="local/emaillog/db" VERSION="20261216" COMMENT="XMLDB file for Moodle local/emaillog"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -15,11 +15,11 @@
         <FIELD NAME="fromaddress" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="fromname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="subject" TYPE="char" LENGTH="1333" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="bodyhtml" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="bodytext" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="bodystatus" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Whether the body was kept: see the logger's BODY_ constants"/>
+        <FIELD NAME="emailkey" TYPE="char" LENGTH="32" NOTNULL="false" SEQUENCE="false" COMMENT="Random key linking the email to its body in local_emaillog_body"/>
         <FIELD NAME="attachments" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Names of attached files, one per line"/>
         <FIELD NAME="messageid" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="origin" TYPE="char" LENGTH="1333" NOTNULL="false" SEQUENCE="false" COMMENT="The script and line that sent the email"/>
+        <FIELD NAME="origin" TYPE="char" LENGTH="1333" NOTNULL="false" SEQUENCE="false" COMMENT="The script, line and function that sent the email"/>
         <FIELD NAME="success" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="errorinfo" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="timesent" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
@@ -30,6 +30,22 @@
       <INDEXES>
         <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
         <INDEX NAME="fromuserid" UNIQUE="false" FIELDS="fromuserid"/>
+        <INDEX NAME="timesent" UNIQUE="false" FIELDS="timesent"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_emaillog_body" COMMENT="The content of logged emails, kept apart so it can be kept for less time and read only with its own capability">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="emailkey" TYPE="char" LENGTH="32" NOTNULL="true" SEQUENCE="false" COMMENT="The emailkey of the local_emaillog row"/>
+        <FIELD NAME="bodyhtml" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="bodytext" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timesent" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="emailkey" UNIQUE="true" FIELDS="emailkey"/>
         <INDEX NAME="timesent" UNIQUE="false" FIELDS="timesent"/>
       </INDEXES>
     </TABLE>

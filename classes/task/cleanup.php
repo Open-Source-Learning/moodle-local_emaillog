@@ -17,7 +17,7 @@
 namespace local_emaillog\task;
 
 /**
- * Deletes logged emails older than the retention period.
+ * Deletes logged emails, and their bodies, once they are older than their retention periods.
  *
  * @package    local_emaillog
  * @copyright  2026, Andrew Hancox
@@ -34,16 +34,33 @@ class cleanup extends \core\task\scheduled_task {
     }
 
     /**
-     * Delete old emails.
+     * Delete old bodies, then old emails.
      */
     public function execute(): void {
         global $DB;
 
-        $days = (int) get_config('local_emaillog', 'retentiondays');
-        if ($days <= 0) {
-            return;
+        [$emaildays, $bodydays] = self::get_retention_days();
+        if ($bodydays > 0) {
+            $DB->delete_records_select('local_emaillog_body', 'timesent < ?', [time() - $bodydays * DAYSECS]);
         }
+        if ($emaildays > 0) {
+            $DB->delete_records_select('local_emaillog', 'timesent < ?', [time() - $emaildays * DAYSECS]);
+        }
+    }
 
-        $DB->delete_records_select('local_emaillog', 'timesent < ?', [time() - $days * DAYSECS]);
+    /**
+     * How long to keep emails and their bodies, in days, with 0 for forever.
+     *
+     * A body is never kept longer than its email.
+     *
+     * @return int[] [emails, bodies]
+     */
+    public static function get_retention_days(): array {
+        $emaildays = (int) get_config('local_emaillog', 'retentiondays');
+        $bodydays = (int) get_config('local_emaillog', 'bodyretentiondays');
+        if ($bodydays < 0 || ($emaildays > 0 && ($bodydays === 0 || $bodydays > $emaildays))) {
+            $bodydays = $emaildays;
+        }
+        return [$emaildays, $bodydays];
     }
 }

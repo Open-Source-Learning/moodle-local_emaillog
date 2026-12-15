@@ -36,24 +36,48 @@ if ($hassiteconfig) {
             1
         ));
 
-        $settings->add(new admin_setting_configcheckbox(
+        $bodylengths = [0 => new lang_string('storebody_none', 'local_emaillog')];
+        foreach ([1000, 5000, 20000] as $length) {
+            $bodylengths[$length] = new lang_string('storebody_first', 'local_emaillog', number_format($length));
+        }
+        $bodylengths[\local_emaillog\logger::BODY_LENGTH_FULL] = new lang_string('storebody_full', 'local_emaillog');
+        $settings->add(new admin_setting_configselect(
             'local_emaillog/storebody',
             new lang_string('storebody', 'local_emaillog'),
             new lang_string('storebody_desc', 'local_emaillog'),
-            1
+            \local_emaillog\logger::BODY_LENGTH_DEFAULT,
+            $bodylengths
         ));
 
-        // The standard log store's choices, with a week and a fortnight added.
-        $options = [0 => new lang_string('neverdeletelogs')];
-        foreach ([1000, 365, 180, 150, 120, 90, 60, 35, 14, 10, 7, 5, 4, 3, 2, 1] as $days) {
-            $options[$days] = new lang_string('numdays', '', $days);
+        $settings->add(new \local_emaillog\admin\setting_sensitivefunctions(
+            'local_emaillog/sensitivefunctions',
+            new lang_string('sensitivefunctions', 'local_emaillog'),
+            new lang_string(
+                'sensitivefunctions_desc',
+                'local_emaillog',
+                implode("\n", array_map(fn($function) => "* `{$function}`", \local_emaillog\logger::SENSITIVE_FUNCTIONS))
+            ),
+            ''
+        ));
+
+        // The standard log store's choices, with a week, a fortnight and a month added.
+        $days = [0 => new lang_string('neverdeletelogs')];
+        foreach ([1000, 365, 180, 150, 120, 90, 60, 35, 30, 14, 10, 7, 5, 4, 3, 2, 1] as $day) {
+            $days[$day] = new lang_string('numdays', '', $day);
         }
         $settings->add(new admin_setting_configselect(
             'local_emaillog/retentiondays',
             new lang_string('retentiondays', 'local_emaillog'),
             new lang_string('retentiondays_desc', 'local_emaillog'),
+            30,
+            $days
+        ));
+        $settings->add(new admin_setting_configselect(
+            'local_emaillog/bodyretentiondays',
+            new lang_string('bodyretentiondays', 'local_emaillog'),
+            new lang_string('bodyretentiondays_desc', 'local_emaillog'),
             7,
-            $options
+            [-1 => new lang_string('bodyretentiondays_same', 'local_emaillog')] + $days
         ));
     }
 }
