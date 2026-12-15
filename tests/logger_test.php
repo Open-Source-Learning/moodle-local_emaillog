@@ -124,7 +124,7 @@ final class logger_test extends \advanced_testcase {
     public function test_batched_when_mailer_replaced(): void {
         global $DB;
 
-        // get_mailer() hands out a new mailer for each email by default; replacing the old one mustn't write the log.
+        // Moodle's get_mailer() hands out a new mailer for each email by default; replacing the old one mustn't write the log.
         $this->send();
         $this->send();
         $this->send();
