@@ -43,9 +43,9 @@ if ($hassiteconfig) {
             1
         ));
 
-        // The same choices as the standard log store's log lifetime.
+        // The standard log store's choices, with a week and a fortnight added.
         $options = [0 => new lang_string('neverdeletelogs')];
-        foreach ([1000, 365, 180, 150, 120, 90, 60, 35, 10, 5, 4, 3, 2, 1] as $days) {
+        foreach ([1000, 365, 180, 150, 120, 90, 60, 35, 14, 10, 7, 5, 4, 3, 2, 1] as $days) {
             $options[$days] = new lang_string('numdays', '', $days);
         }
         $settings->add(new admin_setting_configselect(
