@@ -1,0 +1,27 @@
+# camp listing manifest: descriptive content for the plugin's page.
+# camp ingests this file at each tagged release.
+# Schema: https://camp-registry.org/schema/listing.schema.json
+name: Email log
+summary: Log every email Moodle sends, and search them in a report with the full message a click away.
+description: |
+  Keep a record of every email Moodle sends, with no core changes. See who
+  was emailed, when, by which script, and whether it was sent, then open
+  the message itself to check exactly what they received.
+
+  - Filter by recipient, sender, address, subject, date, status or script
+  - Open the full HTML or plain text email in a popup
+  - Failed sends are logged with the mail server's error
+  - Choose how long emails are kept, and whether to store their bodies
+  - Batched writes keep the overhead on busy sites and cron low
+  - Privacy API support for exports and deletion
+labels:
+  - commercial-support-available
+category: administration
+screenshots:
+  - path: .camp/screenshots/report.png
+    caption: The email log report
+  - path: .camp/screenshots/email.png
+    caption: An email opened from the report
+links:
+  docs: https://open-source-learning.github.io/moodle-local_emaillog/
+  issues: https://github.com/Open-Source-Learning/moodle-local_emaillog/issues
