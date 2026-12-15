@@ -52,7 +52,7 @@ if ($hassiteconfig) {
             'local_emaillog/retentiondays',
             new lang_string('retentiondays', 'local_emaillog'),
             new lang_string('retentiondays_desc', 'local_emaillog'),
-            90,
+            7,
             $options
         ));
     }
