@@ -38,7 +38,7 @@
       <p class="compat">Moodle 4.5 to 5.3 · PostgreSQL, MySQL and MariaDB · No changes to Moodle's code · Free and open source (GPL v3)</p>
     </div>
     <figure class="shot hero-shot">
-      <a class="frame" href="images/report.png"><img src="images/report.png" alt="The Email log report, listing emails with their time, recipient, address, subject, sender and whether they were sent" width="1802" height="1708"></a>
+      <a class="frame" href="images/report.png"><img src="images/report.png" alt="The Email log report, listing emails with their time, recipient, address, subject, sender and whether they were sent" width="1802" height="1752"></a>
     </figure>
   </div>
 </div>
@@ -118,7 +118,7 @@
         <div class="feature">
           <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
           <h3>Tidies up after itself</h3>
-          <p>Old emails are deleted after the time you choose, so the log doesn't grow forever.</p>
+          <p>Old emails are deleted after the time you choose, and their contents sooner, so the log doesn't grow forever.</p>
         </div>
         <div class="feature">
           <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div>
@@ -130,7 +130,8 @@
 
     <section id="how">
       <h2>How it works</h2>
-      <p>Every email Moodle sends goes through its mailer, which is built on the <a href="https://github.com/PHPMailer/PHPMailer">PHPMailer</a> library. The plugin adds a small layer to that mailer, so each time it sends an email, a copy is recorded: who it was to and from, the subject, the body, any attachments' names, the script that sent it, and whether it was sent.</p>
+      <p>Every email Moodle sends goes through its mailer, which is built on the <a href="https://github.com/PHPMailer/PHPMailer">PHPMailer</a> library. The plugin adds a small layer to that mailer, so each time it sends an email, a copy is recorded: who it was to and from, the subject, the body, any attachments' names, the script that sent it, and whether it was sent. The files attached to emails aren't kept, only their names.</p>
+      <p>Every email Moodle sends goes through its mailer, which is built on the <a href="https://github.com/PHPMailer/PHPMailer">PHPMailer</a> library. The plugin adds a small layer to that mailer, so each time it sends an email, <p>Emails that contain a password, a sign-in or confirmation link, or a code, such as password resets and new account emails, are recorded without their contents, so the log can't be used to take over someone's account.</p>
       <p>Moodle has no official way for a plugin to do this, so the layer is added as Moodle starts, without changing any of Moodle's own files. If it ever can't be added, for instance after a future upgrade of PHPMailer, the plugin steps aside: email is sent exactly as normal, just not logged, and a debugging message says so.</p>
       <p>The log is written in batches rather than one email at a time, so the plugin adds very little to the cost of sending email, even when cron sends thousands at once.</p>
     </section>
@@ -161,9 +162,9 @@ php admin/cli/upgrade.php</code></pre>
       <div class="usecase" id="settings">
         <span class="tag">Use case</span>
         <h3>Choosing what to keep</h3>
-        <p>Under <em>Site administration › Plugins › Local plugins › Email log</em>, the administrator chooses how long emails are kept and whether their bodies are stored as well as their subjects and addresses. Bodies take up most of the log's space, so a busy site might keep them for a shorter time, or not at all.</p>
+        <p>Under <em>Site administration › Plugins › Local plugins › Email log</em>, the administrator chooses how much of each email's body to store, and how long to keep emails and their bodies. Bodies take up most of the log's space and hold most of its personal data, so by default the first 20,000 characters are kept for 7 days, and the rest of each email for 30 days.</p>
         <figure class="shot narrow">
-          <a class="frame" href="images/settings.png"><img src="images/settings.png" alt="The Email log settings: Log emails, Store email bodies and Keep emails for" width="1802" height="752" loading="lazy"></a>
+          <a class="frame" href="images/settings.png"><img src="images/settings.png" alt="The Email log settings: Log emails, Store email bodies, Don't store bodies from, Keep emails for and Keep email bodies for" width="1802" height="2204" loading="lazy"></a>
           <figcaption>The plugin's settings.</figcaption>
         </figure>
       </div>
@@ -173,7 +174,7 @@ php admin/cli/upgrade.php</code></pre>
         <h3>Finding an email</h3>
         <p>Sam Learner says he hasn't heard how he did in his quiz. The administrator opens <em>Site administration › Reports › Email log</em>, which lists every email with the newest first: when it was sent, who to, the subject, who from, and whether it was sent.</p>
         <figure class="shot">
-          <a class="frame" href="images/report.png"><img src="images/report.png" alt="The Email log report listing five emails, one of them marked as failed" width="1802" height="1708" loading="lazy"></a>
+          <a class="frame" href="images/report.png"><img src="images/report.png" alt="The Email log report listing five emails, one of them marked as failed" width="1802" height="1752" loading="lazy"></a>
           <figcaption>The log, newest first. The recipient's name links to their profile.</figcaption>
         </figure>
       </div>
@@ -192,13 +193,14 @@ php admin/cli/upgrade.php</code></pre>
       <div class="usecase" id="email">
         <span class="tag">Use case</span>
         <h3>Reading an email</h3>
-        <p>Choosing <strong>View email</strong> opens the email as Sam received it, with its sender, recipient, time and the script that sent it. The quiz result was sent, to the right address, twenty minutes ago, so the administrator suggests Sam checks his junk folder.</p>
+        <p>Choosing <strong>View email</strong> opens the email as Sam received it, with its sender, recipient, time and the script and function that sent it. The quiz result was sent, to the right address, twenty minutes ago, so the administrator suggests Sam checks his junk folder.</p>
         <figure class="shot narrow">
           <a class="frame" href="images/email.png"><img src="images/email.png" alt="An email shown in a popup: its details at the top and the HTML message below" width="1632" height="1720" loading="lazy"></a>
           <figcaption>An email, with its details and its HTML version. The plain text version is underneath.</figcaption>
         </figure>
         <div class="note">
           <p><strong>Safe to open.</strong> The HTML version is shown in a sealed-off frame: any scripts in it don't run and it can't reach Moodle, so viewing an email can't do any harm.</p>
+          <p>Only administrators can read the contents of emails by default. Managers see each email's details, but not its body, unless they're given the <code>local/emaillog:viewbody</code> capability. If the body has been deleted, or was never stored, the popup says why.</p>
         </div>
       </div>
 
@@ -220,23 +222,27 @@ php admin/cli/upgrade.php</code></pre>
         <thead><tr><th>Setting</th><th>Description</th></tr></thead>
         <tbody>
           <tr><td>Log emails</td><td>Turns logging on or off. The report stays available either way.</td></tr>
-          <tr><td>Store email bodies</td><td>Keeps each email's HTML and plain text versions, not just its subject and addresses.</td></tr>
-          <tr><td>Keep emails for</td><td>How long emails are kept before they're deleted, from one day to 1,000 days, or forever. The default is 7 days.</td></tr>
+          <tr><td>Store email bodies</td><td>How much of each email's HTML and plain text versions to keep: none, the first 1,000, 5,000 or 20,000 characters, or all of it. The default is the first 20,000 characters. The popup says when only the start of an email was kept.</td></tr>
+          <tr><td>Don't store bodies from</td><td>Functions whose emails are logged without their contents, one per line, as a function name or <code>Class::method</code>. Use it for plugins that email passwords, links or codes. Core's emails of this kind are always left out, whatever this says.</td></tr>
+          <tr><td>Keep emails for</td><td>How long emails are kept before they're deleted, from one day to 1,000 days, or forever. The default is 30 days.</td></tr>
+          <tr><td>Keep email bodies for</td><td>How long the contents of emails are kept, which is never longer than the emails themselves. The default is 7 days.</td></tr>
         </tbody>
       </table>
       <h3>Permissions</h3>
       <table>
         <thead><tr><th>Capability</th><th>Description</th></tr></thead>
         <tbody>
-          <tr><td><code>local/emaillog:view</code></td><td>See the Email log report and read the emails in it. Given to managers by default.</td></tr>
+          <tr><td><code>local/emaillog:view</code></td><td>See the Email log report and the details of the emails in it. Given to managers by default.</td></tr>
+          <tr><td><code>local/emaillog:viewbody</code></td><td>Read the contents of the emails in the log. Given to no role by default, so only administrators can.</td></tr>
         </tbody>
       </table>
     </section>
 
     <section id="privacy">
       <h2>Privacy</h2>
-      <p>The log holds personal data: names, email addresses and the contents of the emails themselves. Only people with the <code>local/emaillog:view</code> capability can see it, and emails are deleted after the time you choose. If you don't need the contents, turn off <strong>Store email bodies</strong>.</p>
-      <p>The plugin supports Moodle's privacy API. A user's data export includes the emails they sent and received, and deleting a user's data deletes those emails.</p>
+      <p>The log holds personal data: names, email addresses and the contents of the emails themselves. Only people with the <code>local/emaillog:view</code> capability can see it, only administrators can read the contents by default, and emails and their contents are deleted after the times you choose. If you don't need the contents, set <strong>Store email bodies</strong> to No.</p>
+      <p>The plugin supports Moodle's privacy API. A user's data export includes every email sent to or from them, found by their account or by their email address in the To, From, Cc and Bcc fields, with all of the details and contents stored.</p>
+      <p>Deleting a user's data deletes the emails linked to their account. Emails linked to them only by their address, such as one they were copied on, are left for <strong>Keep emails for</strong> to delete. Keep it to 30 days or less if you rely on it to complete erasure requests.</p>
     </section>
 
     <section id="faq">
@@ -255,7 +261,7 @@ php admin/cli/upgrade.php</code></pre>
       </details>
       <details>
         <summary>How much space does it use?</summary>
-        <p>Mostly for the email bodies. A busy site sending thousands of emails a day may want to keep emails for a shorter time, or turn off <strong>Store email bodies</strong>.</p>
+        <p>Mostly for the email bodies. A busy site sending thousands of emails a day may want to store less of each body, keep bodies for a shorter time, or not store them at all.</p>
       </details>
       <details>
         <summary>Do I need to change Moodle's code?</summary>
