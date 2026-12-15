@@ -47,9 +47,16 @@ class PHPMailer extends PHPMailerBase {
 
     /**
      * Write the log when Moodle throws the mailer away, which cron does after every task.
+     *
+     * get_mailer() also replaces its mailer with a new one, after every email by default: then keep batching.
      */
     public function __destruct() {
         parent::__destruct();
+        foreach (debug_backtrace(0, 3) as $frame) {
+            if ($frame['function'] === 'get_mailer' && ($frame['args'][0] ?? 'get') === 'get') {
+                return;
+            }
+        }
         \local_emaillog\logger::flush();
     }
 }
