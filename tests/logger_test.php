@@ -165,4 +165,83 @@ final class logger_test extends \advanced_testcase {
         $this->assertEquals(0, $email->success);
         $this->assertNotEmpty($email->errorinfo);
     }
+
+    public function test_notification_is_logged(): void {
+        global $DB;
+
+        // Notifications reach email through the messaging API and its email processor.
+        $to = $this->getDataGenerator()->create_user();
+        $from = $this->getDataGenerator()->create_user();
+        $message = new \core\message\message();
+        $message->component = 'mod_forum';
+        $message->name = 'posts';
+        $message->userfrom = $from;
+        $message->userto = $to;
+        $message->subject = 'A notification';
+        $message->fullmessage = 'Notification text';
+        $message->fullmessageformat = FORMAT_PLAIN;
+        $message->fullmessagehtml = '<p>Notification HTML</p>';
+        $message->smallmessage = 'Notification';
+        $message->notification = 1;
+        $this->assertNotEmpty(message_send($message));
+        logger::flush();
+
+        $email = $DB->get_record('local_emaillog', []);
+        $this->assertEquals($to->id, $email->userid);
+        $this->assertEquals('A notification', $email->subject);
+        $this->assertStringContainsString('<p>Notification HTML</p>', $email->bodyhtml);
+        $this->assertEquals(1, $email->success);
+        // The origin is the code that sent the notification, not the messaging API.
+        $this->assertStringStartsWith('local/emaillog/tests/logger_test.php:', $email->origin);
+    }
+
+    public function test_logged_when_sent_by_cron(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/forum/lib.php');
+
+        // A forum post, old enough for cron to send.
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $author = $generator->create_and_enrol($course, 'editingteacher');
+        $student = $generator->create_and_enrol($course, 'student');
+        $forum = $generator->create_module('forum', [
+            'course' => $course->id,
+            'forcesubscribe' => FORUM_FORCESUBSCRIBE,
+        ]);
+        $generator->get_plugin_generator('mod_forum')->create_discussion([
+            'course' => $course->id,
+            'forum' => $forum->id,
+            'userid' => $author->id,
+            'name' => 'Cron post',
+            'timemodified' => time() - $CFG->maxeditingtime - 1,
+        ]);
+
+        // Run the tasks the way admin/cli/cron.php does, which closes the mailer after each one.
+        ob_start();
+        $task = \core\task\manager::get_scheduled_task(\mod_forum\task\cron_task::class);
+        $task->set_lock(\core\lock\lock_config::get_lock_factory('cron')->get_lock(get_class($task), 0));
+        \core\cron::run_inner_scheduled_task($task);
+        \core\cron::run_adhoc_tasks(time(), 0, false);
+        $output = ob_get_clean();
+        $this->assertStringContainsString('send_user_notifications', $output);
+
+        // Written when cron closed the mailer, without waiting for the end of the process.
+        $posts = $DB->get_records_select(
+            'local_emaillog',
+            $DB->sql_like('subject', ':subject'),
+            ['subject' => '%Cron post'],
+            'userid'
+        );
+        $this->assertEquals([$author->id, $student->id], array_values(array_column($posts, 'userid')));
+        foreach ($posts as $email) {
+            $this->assertEquals(1, $email->success);
+            $this->assertStringStartsWith('mod/forum/classes/task/send_user_notifications.php:', $email->origin);
+        }
+        // Cron also sent the student their course welcome email.
+        $this->assertTrue($DB->record_exists_select(
+            'local_emaillog',
+            'userid = :userid AND ' . $DB->sql_like('subject', ':subject'),
+            ['userid' => $student->id, 'subject' => 'Welcome to%']
+        ));
+    }
 }
