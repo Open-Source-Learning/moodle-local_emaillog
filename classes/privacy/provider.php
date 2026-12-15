@@ -270,7 +270,7 @@ class provider implements
     /**
      * SQL true when an address is one of a comma separated list.
      *
-     * Compares whole addresses, so ann@example.com doesn't match joann@example.com.
+     * Compares whole addresses, so an address doesn't match a longer one that ends with it.
      *
      * @param string $address SQL for a lower case address.
      * @param string $list SQL for the list.
