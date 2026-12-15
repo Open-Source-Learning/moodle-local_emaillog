@@ -31,7 +31,7 @@ namespace local_emaillog;
  */
 class phpmailer_loader {
     /** @var string The class we stand in for. */
-    const PHPMAILER = 'PHPMailer\\PHPMailer\\PHPMailer';
+    public const PHPMAILER = 'PHPMailer\\PHPMailer\\PHPMailer';
 
     /** @var bool Whether the autoloader is registered. */
     private static bool $registered = false;

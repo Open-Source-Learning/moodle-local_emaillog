@@ -29,7 +29,8 @@
         "bodyhtml": "<p>Hello</p>",
         "hastext": true,
         "bodytext": "Hello",
-        "hasbody": true
+        "truncated": false,
+        "notice": ""
     }
 }}
 <div class="local_emaillog-email">
@@ -39,6 +40,9 @@
             <dd class="col-sm-9 text-break">{{value}}</dd>
         {{/fields}}
     </dl>
+    {{#truncated}}
+        <p class="text-muted">{{#str}} bodytruncated, local_emaillog {{/str}}</p>
+    {{/truncated}}
     {{#hashtml}}
         <iframe class="local_emaillog-body w-100 border" title="{{#str}} bodyhtml, local_emaillog {{/str}}"
             sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="{{bodyhtml}}"></iframe>
@@ -49,7 +53,7 @@
             <pre class="local_emaillog-text border p-2 mt-2">{{bodytext}}</pre>
         </details>
     {{/hastext}}
-    {{^hasbody}}
-        <p class="text-muted">{{#str}} bodynotstored, local_emaillog {{/str}}</p>
-    {{/hasbody}}
+    {{#notice}}
+        <p class="text-muted">{{notice}}</p>
+    {{/notice}}
 </div>

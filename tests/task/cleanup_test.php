@@ -26,37 +26,79 @@ namespace local_emaillog\task;
  */
 final class cleanup_test extends \advanced_testcase {
     /**
-     * Log one email sent a number of days ago.
+     * Log one email, with a body, sent a number of days ago.
      *
      * @param int $daysago
      */
     private function log_email(int $daysago): void {
-        global $DB;
-        $DB->insert_record('local_emaillog', ['subject' => "{$daysago} days", 'timesent' => time() - $daysago * DAYSECS]);
+        $this->getDataGenerator()->get_plugin_generator('local_emaillog')->create_email([
+            'subject' => "{$daysago} days",
+            'bodytext' => "Body {$daysago}",
+            'timesent' => time() - $daysago * DAYSECS,
+        ]);
     }
 
-    public function test_deletes_old_emails(): void {
+    /**
+     * Run the task with these settings, and say which emails and bodies are left.
+     *
+     * @param int $emaildays
+     * @param int $bodydays
+     * @return array [email subjects, body texts]
+     */
+    private function clean(int $emaildays, int $bodydays): array {
         global $DB;
-        $this->resetAfterTest();
 
+        set_config('retentiondays', $emaildays, 'local_emaillog');
+        set_config('bodyretentiondays', $bodydays, 'local_emaillog');
+        (new cleanup())->execute();
+        return [
+            $DB->get_fieldset_sql('SELECT subject FROM {local_emaillog} ORDER BY timesent'),
+            $DB->get_fieldset_sql('SELECT bodytext FROM {local_emaillog_body} ORDER BY timesent'),
+        ];
+    }
+
+    public function test_deletes_old_emails_and_bodies(): void {
+        $this->resetAfterTest();
+        $this->log_email(31);
+        $this->log_email(8);
+        $this->log_email(6);
+
+        // Emails for 30 days, bodies for 7: the defaults.
+        $this->assertEquals([['8 days', '6 days'], ['Body 6']], $this->clean(30, 7));
+    }
+
+    public function test_body_never_outlives_its_email(): void {
+        $this->resetAfterTest();
+        $this->log_email(9);
+        $this->log_email(6);
+
+        $this->assertEquals([['6 days'], ['Body 6']], $this->clean(7, 30));
+        $this->assertEquals([7, 7], cleanup::get_retention_days());
+
+        set_config('bodyretentiondays', 0, 'local_emaillog');
+        $this->assertEquals([7, 7], cleanup::get_retention_days());
+    }
+
+    public function test_bodies_same_as_emails(): void {
+        $this->resetAfterTest();
         $this->log_email(11);
         $this->log_email(9);
-        set_config('retentiondays', 10, 'local_emaillog');
 
-        (new cleanup())->execute();
-
-        $this->assertEquals(['9 days'], $DB->get_fieldset_select('local_emaillog', 'subject', '1 = 1'));
+        $this->assertEquals([['9 days'], ['Body 9']], $this->clean(10, -1));
     }
 
     public function test_keeps_everything_when_never(): void {
-        global $DB;
         $this->resetAfterTest();
-
         $this->log_email(5000);
-        set_config('retentiondays', 0, 'local_emaillog');
 
-        (new cleanup())->execute();
+        $this->assertEquals([['5000 days'], ['Body 5000']], $this->clean(0, 0));
+    }
 
-        $this->assertEquals(1, $DB->count_records('local_emaillog'));
+    public function test_bodies_expire_when_emails_kept_forever(): void {
+        $this->resetAfterTest();
+        $this->log_email(5000);
+        $this->log_email(1);
+
+        $this->assertEquals([['5000 days', '1 days'], ['Body 1']], $this->clean(0, 7));
     }
 }

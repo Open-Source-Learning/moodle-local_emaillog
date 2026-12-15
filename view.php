@@ -29,13 +29,10 @@ $id = required_param('id', PARAM_INT);
 
 admin_externalpage_setup('local_emaillog_report', '', null, new moodle_url('/local/emaillog/view.php', ['id' => $id]));
 
-$email = $DB->get_record('local_emaillog', ['id' => $id], '*', MUST_EXIST);
+$email = \local_emaillog\output\email::from_id($id);
 $PAGE->navbar->add(get_string('viewemail', 'local_emaillog'));
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('viewemail', 'local_emaillog'));
-echo $OUTPUT->render_from_template(
-    'local_emaillog/email',
-    (new \local_emaillog\output\email($email))->export_for_template($OUTPUT)
-);
+echo $OUTPUT->render_from_template('local_emaillog/email', $email->export_for_template($OUTPUT));
 echo $OUTPUT->footer();

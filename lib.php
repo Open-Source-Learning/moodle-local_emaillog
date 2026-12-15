@@ -29,7 +29,7 @@
  * @return string
  */
 function local_emaillog_output_fragment_email(array $args): string {
-    global $DB, $PAGE;
+    global $PAGE;
 
     $context = context_system::instance();
     if ($args['context']->id != $context->id) {
@@ -37,10 +37,7 @@ function local_emaillog_output_fragment_email(array $args): string {
     }
     require_capability('local/emaillog:view', $context);
 
-    $email = $DB->get_record('local_emaillog', ['id' => clean_param($args['id'], PARAM_INT)], '*', MUST_EXIST);
+    $email = \local_emaillog\output\email::from_id(clean_param($args['id'], PARAM_INT));
     $output = $PAGE->get_renderer('core');
-    return $output->render_from_template(
-        'local_emaillog/email',
-        (new \local_emaillog\output\email($email))->export_for_template($output)
-    );
+    return $output->render_from_template('local_emaillog/email', $email->export_for_template($output));
 }

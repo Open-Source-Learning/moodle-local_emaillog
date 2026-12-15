@@ -42,10 +42,10 @@ use Facebook\WebDriver\WebDriverBy;
  */
 class behat_local_emaillog extends behat_base {
     /** @var int Width of the screen used for email log screenshots, in CSS pixels. */
-    const VIEWPORT_WIDTH = 1280;
+    public const VIEWPORT_WIDTH = 1280;
 
     /** @var int Height of the screen used for email log screenshots, in CSS pixels. */
-    const VIEWPORT_HEIGHT = 900;
+    public const VIEWPORT_HEIGHT = 900;
 
     /**
      * Get the Chrome DevTools driver, or null if screenshots are not wanted or not possible.

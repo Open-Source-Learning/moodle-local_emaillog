@@ -16,7 +16,10 @@
 
 namespace local_emaillog\output;
 
+use context_system;
 use core_user;
+use local_emaillog\logger;
+use local_emaillog\task\cleanup;
 use renderable;
 use renderer_base;
 use stdClass;
@@ -34,11 +37,34 @@ class email implements renderable, templatable {
      * Constructor.
      *
      * @param stdClass $email A local_emaillog record.
+     * @param stdClass|null $body Its local_emaillog_body record, if it has one and it is to be shown.
+     * @param bool $canviewbody Whether the user may see bodies.
      */
     public function __construct(
         /** @var stdClass A local_emaillog record. */
         protected stdClass $email,
+        /** @var stdClass|null Its local_emaillog_body record, if it has one and it is to be shown. */
+        protected ?stdClass $body,
+        /** @var bool Whether the user may see bodies. */
+        protected bool $canviewbody,
     ) {
+    }
+
+    /**
+     * Load an email, with its body if the user may see it.
+     *
+     * @param int $id
+     * @return self
+     */
+    public static function from_id(int $id): self {
+        global $DB;
+
+        $email = $DB->get_record('local_emaillog', ['id' => $id], '*', MUST_EXIST);
+        $canviewbody = has_capability('local/emaillog:viewbody', context_system::instance());
+        $body = $canviewbody && $email->emailkey
+            ? $DB->get_record('local_emaillog_body', ['emailkey' => $email->emailkey]) ?: null
+            : null;
+        return new self($email, $body, $canviewbody);
     }
 
     /**
@@ -67,16 +93,40 @@ class email implements renderable, templatable {
             ['label' => get_string('messageid', 'local_emaillog'), 'value' => $email->messageid],
         ];
 
+        $body = $this->body;
         return [
             // Leave out what's empty; the template escapes the values.
             'fields' => array_values(array_filter($fields, fn($field) => (string) $field['value'] !== '')),
-            'hashtml' => !empty($email->bodyhtml),
+            'hashtml' => !empty($body->bodyhtml),
             // Shown in a sandboxed iframe: no scripts, no access to Moodle; links open in a new tab.
-            'bodyhtml' => '<base target="_blank">' . $email->bodyhtml,
-            'hastext' => !empty($email->bodytext),
-            'bodytext' => $email->bodytext,
-            'hasbody' => !empty($email->bodyhtml) || !empty($email->bodytext),
+            'bodyhtml' => '<base target="_blank">' . ($body->bodyhtml ?? ''),
+            'hastext' => !empty($body->bodytext),
+            'bodytext' => $body->bodytext ?? '',
+            'truncated' => $body && $email->bodystatus == logger::BODY_TRUNCATED,
+            'notice' => $body ? '' : $this->get_notice(),
         ];
+    }
+
+    /**
+     * Why there is no body to show.
+     *
+     * @return string
+     */
+    private function get_notice(): string {
+        switch ($this->email->bodystatus) {
+            case logger::BODY_SENSITIVE:
+                return get_string('bodysensitive', 'local_emaillog');
+            case logger::BODY_REMOVED_ON_UPGRADE:
+                return get_string('bodyremovedonupgrade', 'local_emaillog');
+            case logger::BODY_STORED:
+            case logger::BODY_TRUNCATED:
+                if (!$this->canviewbody) {
+                    return get_string('bodynopermission', 'local_emaillog');
+                }
+                return get_string('bodyexpired', 'local_emaillog', cleanup::get_retention_days()[1]);
+            default:
+                return get_string('bodynotstored', 'local_emaillog');
+        }
     }
 
     /**

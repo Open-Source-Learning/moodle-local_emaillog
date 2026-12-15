@@ -25,12 +25,15 @@ class local_emaillog_generator extends component_generator_base {
     /**
      * Log an email.
      *
-     * @param array $record Fields of local_emaillog.
+     * @param array $record Fields of local_emaillog, and bodyhtml and bodytext to store a body.
      * @return stdClass
      */
     public function create_email(array $record = []): stdClass {
         global $DB;
 
+        $body = array_intersect_key($record, ['bodyhtml' => 1, 'bodytext' => 1]);
+        $body = array_filter($body, fn($value) => (string) $value !== '');
+        $record = array_diff_key($record, ['bodyhtml' => 1, 'bodytext' => 1]);
         $record = (object) array_merge([
             'subject' => 'Test email',
             'toaddress' => 'someone@example.com',
@@ -38,6 +41,12 @@ class local_emaillog_generator extends component_generator_base {
             'success' => 1,
             'timesent' => time(),
         ], $record);
+
+        if ($body) {
+            $record->emailkey = bin2hex(random_bytes(16));
+            $record->bodystatus = $record->bodystatus ?? \local_emaillog\logger::BODY_STORED;
+            $DB->insert_record('local_emaillog_body', ['emailkey' => $record->emailkey, 'timesent' => $record->timesent] + $body);
+        }
         $record->id = $DB->insert_record('local_emaillog', $record);
         return $record;
     }
