@@ -121,6 +121,19 @@ final class logger_test extends \advanced_testcase {
         $this->assertEquals(1, $DB->count_records('local_emaillog'));
     }
 
+    public function test_batched_when_mailer_replaced(): void {
+        global $DB;
+
+        // get_mailer() hands out a new mailer for each email by default; replacing the old one mustn't write the log.
+        $this->send();
+        $this->send();
+        $this->send();
+        $this->assertEquals(0, $DB->count_records('local_emaillog'));
+
+        logger::flush();
+        $this->assertEquals(3, $DB->count_records('local_emaillog'));
+    }
+
     public function test_waits_for_transaction(): void {
         global $DB;
 
